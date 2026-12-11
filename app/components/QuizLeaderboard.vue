@@ -1,6 +1,6 @@
 <!-- app/components/QuizLeaderboard.vue -->
 <script setup lang="ts">
-import type { LeaderboardEntry } from '~~/shared/leaderboard';
+import { formatDuration, type LeaderboardEntry } from '~~/shared/leaderboard';
 
 defineProps<{
   entries: LeaderboardEntry[];
@@ -65,6 +65,7 @@ defineProps<{
             <th class="px-3.5 py-2.5 text-left font-semibold">Rank</th>
             <th class="px-3.5 py-2.5 text-left font-semibold">Player</th>
             <th class="px-3.5 py-2.5 text-right font-semibold">Score</th>
+            <th class="px-3.5 py-2.5 text-right font-semibold">Time</th>
             <th class="px-3.5 py-2.5 text-right font-semibold">%</th>
           </tr>
         </thead>
@@ -93,6 +94,9 @@ defineProps<{
             </td>
             <td class="px-3.5 py-2.5 text-right tabular-nums">
               {{ entry.score }} / {{ entry.totalQuestions }}
+            </td>
+            <td class="px-3.5 py-2.5 text-right tabular-nums text-muted-foreground">
+              {{ formatDuration(entry.durationMs) }}
             </td>
             <td class="px-3.5 py-2.5 text-right tabular-nums text-muted-foreground">
               {{ entry.percentage }}%

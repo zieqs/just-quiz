@@ -50,21 +50,30 @@ describe("leaderboardService", () => {
     expect(getRes.ok).toBe(false);
     if (!getRes.ok) expect(getRes.status).toBe(404);
 
-    const postRes = service.submitScore("does-not-exist", userId, { score: 2 });
+    const postRes = service.submitScore("does-not-exist", userId, { score: 2, durationMs: 5000 });
     expect(postRes.ok).toBe(false);
     if (!postRes.ok) expect(postRes.status).toBe(404);
   });
 
-  it("rejects invalid scores with 400", () => {
-    for (const bad of [{ score: -1 }, { score: 5 }, { score: 2.5 }, { score: "2" }, {}]) {
+  it("rejects invalid scores or durations with 400", () => {
+    for (const bad of [
+      { score: -1, durationMs: 5000 },
+      { score: 5, durationMs: 5000 },
+      { score: 2.5, durationMs: 5000 },
+      { score: "2", durationMs: 5000 },
+      { score: 2, durationMs: -1 },
+      { score: 2, durationMs: 12.5 },
+      { score: 2 },
+      {},
+    ]) {
       const res = service.submitScore(quizId, userId, bad);
       expect(res.ok).toBe(false);
       if (!res.ok) expect(res.status).toBe(400);
     }
   });
 
-  it("saves valid score and returns ranked entries with percentage", () => {
-    const submitRes = service.submitScore(quizId, userId, { score: 3 });
+  it("saves valid score and duration and returns ranked entries", () => {
+    const submitRes = service.submitScore(quizId, userId, { score: 3, durationMs: 14500 });
     expect(submitRes.ok).toBe(true);
     if (submitRes.ok) {
       expect(submitRes.value.isNewBest).toBe(true);
@@ -75,6 +84,7 @@ describe("leaderboardService", () => {
         score: 3,
         totalQuestions: 4,
         percentage: 75,
+        durationMs: 14500,
       });
     }
 

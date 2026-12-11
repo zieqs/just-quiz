@@ -57,12 +57,13 @@ describe("leaderboardRepository", () => {
     expect(repo.getQuizQuestionCount("missing-quiz")).toBeNull();
   });
 
-  it("inserts first score and only updates when new score is higher", () => {
+  it("updates on higher score or same score with faster time", () => {
     const first = repo.upsertBestScore({
       quizId,
       userId: aliceId,
       score: 3,
       totalQuestions: 5,
+      durationMs: 20000,
       now: 1000,
     });
     expect(first.isNewBest).toBe(true);
@@ -73,38 +74,62 @@ describe("leaderboardRepository", () => {
       userId: aliceId,
       score: 2,
       totalQuestions: 5,
+      durationMs: 5000,
       now: 2000,
     });
     expect(lower.isNewBest).toBe(false);
     expect(lower.entry.score).toBe(3);
-    expect(lower.entry.updatedAt).toBe(1000);
+    expect(lower.entry.durationMs).toBe(20000);
+
+    const slowerTie = repo.upsertBestScore({
+      quizId,
+      userId: aliceId,
+      score: 3,
+      totalQuestions: 5,
+      durationMs: 25000,
+      now: 2500,
+    });
+    expect(slowerTie.isNewBest).toBe(false);
+    expect(slowerTie.entry.durationMs).toBe(20000);
+
+    const fasterTie = repo.upsertBestScore({
+      quizId,
+      userId: aliceId,
+      score: 3,
+      totalQuestions: 5,
+      durationMs: 12000,
+      now: 3000,
+    });
+    expect(fasterTie.isNewBest).toBe(true);
+    expect(fasterTie.entry.durationMs).toBe(12000);
 
     const higher = repo.upsertBestScore({
       quizId,
       userId: aliceId,
       score: 5,
       totalQuestions: 5,
-      now: 3000,
+      durationMs: 30000,
+      now: 4000,
     });
     expect(higher.isNewBest).toBe(true);
     expect(higher.entry.score).toBe(5);
-    expect(higher.entry.updatedAt).toBe(3000);
+    expect(higher.entry.durationMs).toBe(30000);
   });
 
-  it("ranks by highest score first, then earliest timestamp", () => {
-    repo.upsertBestScore({ quizId, userId: bobId, score: 4, totalQuestions: 5, now: 2000 });
-    repo.upsertBestScore({ quizId, userId: aliceId, score: 4, totalQuestions: 5, now: 1000 });
+  it("ranks by highest score first, then fastest duration", () => {
+    repo.upsertBestScore({ quizId, userId: aliceId, score: 4, totalQuestions: 5, durationMs: 25000, now: 1000 });
+    repo.upsertBestScore({ quizId, userId: bobId, score: 4, totalQuestions: 5, durationMs: 15000, now: 2000 });
 
     const top = repo.getTopByQuiz(quizId);
-    expect(top.map((e) => e.username)).toEqual(["alice", "bob"]);
+    expect(top.map((e) => e.username)).toEqual(["bob", "alice"]);
 
-    repo.upsertBestScore({ quizId, userId: bobId, score: 5, totalQuestions: 5, now: 3000 });
+    repo.upsertBestScore({ quizId, userId: aliceId, score: 5, totalQuestions: 5, durationMs: 40000, now: 3000 });
     const updatedTop = repo.getTopByQuiz(quizId);
-    expect(updatedTop.map((e) => e.username)).toEqual(["bob", "alice"]);
+    expect(updatedTop.map((e) => e.username)).toEqual(["alice", "bob"]);
   });
 
   it("cascades deletion when quiz is deleted", () => {
-    repo.upsertBestScore({ quizId, userId: aliceId, score: 4, totalQuestions: 5, now: 1000 });
+    repo.upsertBestScore({ quizId, userId: aliceId, score: 4, totalQuestions: 5, durationMs: 10000, now: 1000 });
     db.prepare("DELETE FROM quizzes WHERE id = ?").run(quizId);
 
     const row = db.prepare("SELECT COUNT(*) AS n FROM leaderboard_entries").get() as { n: number };

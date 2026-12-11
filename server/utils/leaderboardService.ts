@@ -28,6 +28,7 @@ const toRankedEntries = (rows: StoredLeaderboardEntry[]): LeaderboardEntry[] =>
     score: row.score,
     totalQuestions: row.totalQuestions,
     percentage: Math.round((row.score / row.totalQuestions) * 100),
+    durationMs: row.durationMs,
     updatedAt: row.updatedAt,
   }));
 
@@ -66,12 +67,13 @@ export const createLeaderboardService = (
       return { ok: false, errors: validation.errors, status: 400 };
     }
 
-    const score = (raw as { score: number }).score;
+    const { score, durationMs } = raw as { score: number; durationMs: number };
     const { isNewBest } = repo.upsertBestScore({
       quizId,
       userId,
       score,
       totalQuestions,
+      durationMs,
     });
 
     const entries = toRankedEntries(repo.getTopByQuiz(quizId));
