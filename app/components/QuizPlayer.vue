@@ -1,6 +1,7 @@
 <!-- app/components/QuizPlayer.vue -->
 <script setup lang="ts">
 import type { Quiz, Question } from '~/types/quiz';
+import type { LeaderboardEntry } from '~~/shared/leaderboard';
 import { useQuizSession, type QuizSession } from '~/composables/useQuizSession';
 
 const props = defineProps<{
@@ -8,6 +9,43 @@ const props = defineProps<{
 }>();
 
 const { saveSession, clearSession, getSession } = useQuizSession();
+const { user, isAuthenticated } = useAuth();
+
+const leaderboardEntries = ref<LeaderboardEntry[]>([]);
+const leaderboardLoading = ref(false);
+const leaderboardError = ref<string | null>(null);
+const leaderboardStatus = ref<string | null>(null);
+
+const loadLeaderboard = async (shouldSubmit: boolean) => {
+    leaderboardLoading.value = true;
+    leaderboardError.value = null;
+    leaderboardStatus.value = null;
+
+    try {
+        if (shouldSubmit && isAuthenticated.value) {
+            const data = await $fetch<{ isNewBest: boolean; entries: LeaderboardEntry[] }>(
+                `/api/quizzes/${quizId.value}/leaderboard`,
+                {
+                    method: 'POST',
+                    body: { score: score.value },
+                }
+            );
+            leaderboardEntries.value = data.entries;
+            leaderboardStatus.value = data.isNewBest
+                ? 'New personal best! Your score has been saved to the leaderboard.'
+                : 'Completed! Your previous higher score remains on the leaderboard.';
+        } else {
+            const data = await $fetch<{ entries: LeaderboardEntry[] }>(
+                `/api/quizzes/${quizId.value}/leaderboard`
+            );
+            leaderboardEntries.value = data.entries;
+        }
+    } catch {
+        leaderboardError.value = 'Could not load the leaderboard right now.';
+    } finally {
+        leaderboardLoading.value = false;
+    }
+};
 
 const currentIndex = ref(0);
 const isFinished = ref(false);
@@ -54,6 +92,9 @@ const restoreSession = () => {
 
 onMounted(() => {
     restoreSession();
+    if (isFinished.value) {
+        void loadLeaderboard(false);
+    }
 });
 
 // Auto-save whenever an answer changes.
@@ -206,6 +247,7 @@ const handleNext = () => {
         isFinished.value = true;
         isChecked.value = false;
         clearSession(quizId.value);
+        void loadLeaderboard(true);
     }
 };
 
@@ -222,6 +264,8 @@ const restartQuiz = () => {
     currentIndex.value = 0;
     isFinished.value = false;
     isChecked.value = false;
+    leaderboardStatus.value = null;
+    leaderboardError.value = null;
     persistSession();
 };
 
@@ -255,6 +299,16 @@ const cancelExit = () => {
                     <span class="font-semibold text-foreground">{{ totalQuestions }}</span> correctly.
                 </p>
             </div>
+
+            <!-- Per-Quiz Leaderboard -->
+            <QuizLeaderboard
+                :entries="leaderboardEntries"
+                :loading="leaderboardLoading"
+                :error="leaderboardError"
+                :current-user-id="user?.id ?? null"
+                :is-authenticated="isAuthenticated"
+                :status-message="leaderboardStatus"
+            />
 
             <!-- Question Review Breakdown -->
             <div class="mt-8 max-h-96 space-y-4 overflow-y-auto border-t border-border pt-8 text-left">

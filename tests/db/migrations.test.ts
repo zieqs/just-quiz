@@ -26,6 +26,7 @@ describe("runMigrations", () => {
         "quiz_overview",
         "users",
         "sessions",
+        "leaderboard_entries",
       ])
     );
   });
@@ -33,9 +34,11 @@ describe("runMigrations", () => {
   it("is idempotent", () => {
     db = openDatabase(":memory:");
     runMigrations(db);
+    const first: any = db.prepare("SELECT COUNT(*) AS n FROM schema_migrations").get();
     runMigrations(db);
-    const row: any = db.prepare("SELECT COUNT(*) AS n FROM schema_migrations").get();
-    expect(row.n).toBe(2);
+    const second: any = db.prepare("SELECT COUNT(*) AS n FROM schema_migrations").get();
+    expect(first.n).toBeGreaterThanOrEqual(3);
+    expect(second.n).toBe(first.n);
   });
 
   it("enables foreign keys", () => {
