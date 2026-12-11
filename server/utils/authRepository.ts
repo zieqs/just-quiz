@@ -12,6 +12,7 @@ export interface StoredUser {
 export interface AuthRepository {
   createUser(input: { email: string; username: string; passwordHash: string }): StoredUser;
   getUserByEmail(email: string): StoredUser | null;
+  getUserByUsername(username: string): StoredUser | null;
   getUserById(id: string): StoredUser | null;
   createSession(input: { tokenHash: string; userId: string; expiresAt: number }): void;
   getUserBySession(tokenHash: string): StoredUser | null;
@@ -44,6 +45,14 @@ export const createAuthRepository = (db: DatabaseSync): AuthRepository => {
   const getUserByEmail = (email: string): StoredUser | null => {
     // The email column is COLLATE NOCASE, so this lookup is case-insensitive.
     const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as
+      | UserRow
+      | undefined;
+    return row ? toStoredUser(row) : null;
+  };
+
+  const getUserByUsername = (username: string): StoredUser | null => {
+    // The username column is COLLATE NOCASE, so this lookup is case-insensitive.
+    const row = db.prepare("SELECT * FROM users WHERE username = ?").get(username) as
       | UserRow
       | undefined;
     return row ? toStoredUser(row) : null;
@@ -100,6 +109,7 @@ export const createAuthRepository = (db: DatabaseSync): AuthRepository => {
   return {
     createUser,
     getUserByEmail,
+    getUserByUsername,
     getUserById,
     createSession,
     getUserBySession,

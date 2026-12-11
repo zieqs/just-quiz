@@ -72,13 +72,13 @@ erDiagram
 | `questions` | One row per question | ordered by `position` within a quiz |
 | `choices` | Choice text for single/multiple/true-false | `is_correct = 1` marks a correct option |
 | `accepted_answers` | Accepted text for short-answer questions | one row per spelling/case variant |
-| `users` | Optional accounts for login | `email` and `username` are unique and case-insensitive; `password_hash` is scrypt |
+| `users` | Optional accounts, created through registration and used for login | `email` and `username` are unique and case-insensitive; `password_hash` is scrypt |
 | `sessions` | Active login sessions | `token_hash` is the SHA-256 of the cookie token; `user_id` cascades on delete |
 | `schema_migrations` | Applied migration filenames | managed by the runner |
 
 Indexes: `quizzes(created_at)`, `questions(quiz_id)`, `choices(question_id)`, `accepted_answers(question_id)`, `users(email)`, `users(username)`, `sessions(user_id)`, `sessions(expires_at)`.
 
-Sessions older than `expires_at` are rejected on lookup and purged the next time a session is created. Passwords are hashed with Node's built-in scrypt; the plaintext is never stored.
+Sessions older than `expires_at` are rejected on lookup and purged the next time a session is created. Passwords are hashed with Node's built-in scrypt; the plaintext is never stored. Registration requires a password of at least 6 characters — any characters are allowed — and it is hashed exactly as typed, without trimming.
 
 ## View
 
@@ -140,7 +140,14 @@ WHERE is_correct = 1;
 SELECT 'quizzes' AS table_name, COUNT(*) AS rows FROM quizzes
 UNION ALL SELECT 'questions', COUNT(*) FROM questions
 UNION ALL SELECT 'choices', COUNT(*) FROM choices
-UNION ALL SELECT 'accepted_answers', COUNT(*) FROM accepted_answers;
+UNION ALL SELECT 'accepted_answers', COUNT(*) FROM accepted_answers
+UNION ALL SELECT 'users', COUNT(*) FROM users
+UNION ALL SELECT 'sessions', COUNT(*) FROM sessions;
+
+-- Registered accounts (leave password_hash out of demos)
+SELECT username, email, datetime(created_at / 1000, 'unixepoch') AS created_at_utc
+FROM users
+ORDER BY created_at DESC;
 ```
 
 ## Reset and seed

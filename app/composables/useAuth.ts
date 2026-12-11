@@ -30,6 +30,21 @@ export const useAuth = () => {
     }
   };
 
+  /** Creates an account. The server also starts a session, so the user is logged in. */
+  const register = async (username: string, email: string, password: string): Promise<PublicUser> => {
+    loading.value = true;
+    try {
+      const data = await $fetch<{ user: PublicUser }>("/api/auth/register", {
+        method: "POST",
+        body: { username, email, password },
+      });
+      user.value = data.user;
+      return data.user;
+    } finally {
+      loading.value = false;
+    }
+  };
+
   const logout = async (): Promise<void> => {
     try {
       await $fetch("/api/auth/logout", { method: "POST" });
@@ -38,5 +53,5 @@ export const useAuth = () => {
     }
   };
 
-  return { user, loading, isAuthenticated, fetchMe, login, logout };
+  return { user, loading, isAuthenticated, fetchMe, login, register, logout };
 };

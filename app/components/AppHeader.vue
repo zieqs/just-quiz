@@ -75,7 +75,10 @@ const activeSession = computed<QuizSession | null>(() => {
                             Log out
                         </button>
                     </template>
-                    <NuxtLink v-else to="/login" class="btn-outline px-4 py-2 text-sm">Log in</NuxtLink>
+                    <template v-else>
+                        <NuxtLink to="/register" class="btn-ghost px-3 py-2 text-sm">Register</NuxtLink>
+                        <NuxtLink to="/login" class="btn-outline px-4 py-2 text-sm">Log in</NuxtLink>
+                    </template>
                 </div>
             </nav>
 
@@ -147,7 +150,10 @@ const activeSession = computed<QuizSession | null>(() => {
                                 Log out
                             </button>
                         </template>
-                        <NuxtLink v-else to="/login" class="btn-outline w-full" @click="closeMenu">Log in</NuxtLink>
+                        <template v-else>
+                            <NuxtLink to="/login" class="btn-outline w-full" @click="closeMenu">Log in</NuxtLink>
+                            <NuxtLink to="/register" class="btn-ghost w-full" @click="closeMenu">Register</NuxtLink>
+                        </template>
                     </div>
                     <LaunchAppButton label="Install JustQuiz" class="mt-2 w-full" />
                 </div>

@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:3000/api` (development) or the same origin as the app.
 
-The API is implemented with Nitro server routes under `server/api/quizzes/` and backed by the SQLite repository.
+The API is implemented with Nitro server routes under `server/api/quizzes/` and `server/api/auth/`, and backed by the SQLite repository.
 
 ## Endpoints
 
@@ -15,11 +15,9 @@ The API is implemented with Nitro server routes under `server/api/quizzes/` and 
 | DELETE | `/api/quizzes/:id` | Delete a quiz |
 | GET | `/api/quizzes/short/:prefix` | Resolve a quiz by an ID prefix |
 | POST | `/api/auth/login` | Log in and set a session cookie |
+| POST | `/api/auth/register` | Create an account, log it in, and set a session cookie |
 | POST | `/api/auth/logout` | Log out and clear the session cookie |
 | GET | `/api/auth/me` | Return the current user, or `null` |
-
-Registration (`POST /api/auth/register` and the register page) is a separate
-feature owned by another part of the project and is not documented here.
 
 ## Quiz payload
 
@@ -136,6 +134,7 @@ Returns the quiz whose UUID starts with the supplied prefix, or `404`.
 |---|---|---|
 | 400 | `{ "errors": ["Question 1: needs at least 2 \"choices\"."] }` | Validation or normalisation failed; nothing was written |
 | 404 | `{ "statusCode": 404, "statusMessage": "Quiz not found" }` | Unknown ID or prefix |
+| 409 | `{ "errors": ["An account with this email already exists."] }` | Registration conflict; nothing was written |
 | 500 | `{ "statusCode": 500, ... }` | Unexpected server/database error |
 
 Validation runs after normalisation, so missing `type` and missing true/false choices are accepted, while empty titles, blank choices, out-of-range indices, and missing accepted answers are rejected.
@@ -172,6 +171,41 @@ The email lookup is case-insensitive. Invalid input returns `400 { "errors": [..
 an unknown email or a wrong password returns `401 { "errors": ["Invalid email or password."] }`.
 The message is deliberately identical in both cases so the API does not reveal
 whether an account exists.
+
+### Register
+
+```bash
+curl -i -c cookies.txt -X POST http://localhost:3000/api/auth/register \
+  -H 'content-type: application/json' \
+  -d '{"username":"ada","email":"ada@example.com","password":"p@ss w0rd!"}'
+```
+
+`201 Created`. The account is saved in the SQLite `users` table with the password
+hashed by scrypt, and the response and session cookie are the same as for a login,
+so the new account is logged in immediately.
+
+```json
+{
+  "user": {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "email": "ada@example.com",
+    "username": "ada",
+    "createdAt": 1796616450257
+  }
+}
+```
+
+| Field | Rule |
+|---|---|
+| `username` | Required after trimming; at most 32 characters. Shown in the header once logged in |
+| `email` | Required and must be a valid address. Trimmed and lowercased exactly like the login lookup |
+| `password` | At least 6 characters. Any characters are allowed, and it is stored verbatim (never trimmed) |
+
+Invalid input returns `400 { "errors": [...] }` listing every problem at once. An
+email or username that is already registered — compared case-insensitively —
+returns `409 { "errors": ["An account with this email already exists."] }` or
+`{ "errors": ["This username is already taken."] }` (both when both are taken),
+and nothing is written.
 
 ### Current user
 

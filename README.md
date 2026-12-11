@@ -25,7 +25,7 @@ The UI, quiz editor, import parser, scoring, resume behaviour, and PWA shell are
 - **Create, edit, delete, search, and sort** quizzes from the dashboard.
 - **Quiz player** — immediate feedback, explanations, progress, resume, and a final score review.
 - **Local database** — normalised tables the lecturer can open with DB Browser for SQLite.
-- **Optional login** — email/password login with a server-side session cookie; guests keep full quiz access. Registration is a separate feature.
+- **Optional accounts** — register with a username, email, and password (at least 6 characters, any characters), then log in with email and password. Sessions use a server-side cookie; guests keep full quiz access.
 - **Installable PWA** — assets are still installable, but quiz data requires the local server.
 - **Dark / light theme** with system preference detection.
 
@@ -83,7 +83,7 @@ The database lives at `data/justquiz.db` by default. Override it with `JUSTQUIZ_
 
 1. Run `pnpm db:reset` (creates and seeds the file).
 2. Open `data/justquiz.db` in [DB Browser for SQLite](https://sqlitebrowser.org/).
-3. Inspect the tables `quizzes`, `questions`, `choices`, `accepted_answers`, and the view `quiz_overview`.
+3. Inspect the tables `quizzes`, `questions`, `choices`, `accepted_answers`, and the view `quiz_overview` — plus `users` and `sessions` once someone has registered.
 
 Quick command-line check:
 
@@ -103,6 +103,7 @@ See [docs/database.md](docs/database.md) for the schema and mapping rules. A sta
 | PUT | `/api/quizzes/:id` | replace a quiz |
 | DELETE | `/api/quizzes/:id` | delete a quiz |
 | GET | `/api/quizzes/short/:prefix` | resolve a short ID |
+| POST | `/api/auth/register` | create an account and set a session cookie |
 | POST | `/api/auth/login` | log in and set a session cookie |
 | POST | `/api/auth/logout` | log out and clear the cookie |
 | GET | `/api/auth/me` | current user, or `null` |
@@ -139,11 +140,11 @@ data/justquiz.db     local database (git-ignored)
 
 ## Requirements
 
-Functional requirements are catalogued in [docs/requirements.md](docs/requirements.md) (FR-01 … FR-50), grouped by onboarding, import, authoring, playback, resume, export, persistence, and PWA behaviour.
+Functional requirements are catalogued in [docs/requirements.md](docs/requirements.md) (FR-01 … FR-63), grouped by onboarding, import, authoring, playback, resume, export, persistence, accounts, and PWA behaviour.
 
 ## Limitations
 
-- Local-only: there is no cloud sync. Optional accounts and sessions live in the same SQLite file. Registration is a separate feature; this slice ships login only.
+- Local-only: there is no cloud sync. Optional accounts and sessions live in the same SQLite file.
 - Quiz data is not available offline; the local server must be running. The PWA shell can still be installed.
 - The GitHub Pages deployment workflow was removed because a SQLite backend cannot run there.
 - The `/quiz/<title>-<shortId>` URL only resolves against the local database.

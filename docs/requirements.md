@@ -97,7 +97,7 @@ Scope: the local SQLite edition of JustQuiz. Requirements inherited from the ups
 | FR-49 | Follow the OS theme on first load and avoid a flash of the wrong theme. |
 | FR-50 | Provide automated Vitest coverage for validation, migrations, the repository, the service, and the API adapter, and run typecheck, tests, and build in CI. |
 
-## J. Optional accounts & login
+## J. Optional accounts, registration & login
 
 | ID | Requirement |
 |---|---|
@@ -108,8 +108,12 @@ Scope: the local SQLite edition of JustQuiz. Requirements inherited from the ups
 | FR-55 | Hash passwords with scrypt and never return password hashes in API responses. |
 | FR-56 | Keep all quiz routes public; login must not be required to browse, create, edit, play, or delete quizzes. |
 | FR-57 | Provide a `/login` page and show login state in the header (Log in, or username plus Log out). |
-
-Registration is a separate feature and is not covered by these requirements.
+| FR-58 | Provide a `/register` page that collects a username, email, and password, linked from the login page and from the header next to Log in. |
+| FR-59 | Accept `username`, `email`, and `password` on `POST /api/auth/register`, and normalise the email exactly as for login (trimmed and lowercased) so the case-insensitive login lookup matches. |
+| FR-60 | Require a non-blank username of at most 32 characters, a valid email, and a password of at least 6 characters. Any characters are allowed in the password and it is never trimmed. Return `400 { errors: string[] }` listing every problem and write nothing. |
+| FR-61 | Save the registered account in the SQLite `users` table with the password hashed by scrypt; never store or return the plaintext password. |
+| FR-62 | Reject an email or username that is already taken (compared case-insensitively) with `409 { errors: string[] }`, leaving the existing account untouched. |
+| FR-63 | After a successful registration, create a session and set the same `justquiz_session` cookie as login, so the new account is logged in immediately. |
 
 ## Traceability
 
@@ -124,4 +128,4 @@ Registration is a separate feature and is not covered by these requirements.
 | FR-40 … FR-42 | `app/components/ShareModal.vue` |
 | FR-43 … FR-46 | `db/migrations/001_init.sql`, `server/utils/*`, `server/api/quizzes/*`, `scripts/*` |
 | FR-47 … FR-50 | `nuxt.config.ts`, `app/composables/usePwaInstall.ts`, `tests/*`, `.github/workflows/ci.yml` |
-| FR-51 … FR-57 | `db/migrations/002_auth.sql`, `server/utils/auth*.ts`, `server/utils/password.ts`, `server/api/auth/*`, `app/pages/login.vue`, `app/composables/useAuth.ts`, `app/components/AppHeader.vue` |
+| FR-51 … FR-63 | `db/migrations/002_auth.sql`, `server/utils/auth*.ts`, `server/utils/password.ts`, `server/api/auth/*`, `shared/auth.ts`, `app/pages/login.vue`, `app/pages/register.vue`, `app/composables/useAuth.ts`, `app/components/AppHeader.vue` |

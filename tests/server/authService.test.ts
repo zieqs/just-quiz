@@ -130,3 +130,160 @@ describe("authService sessions", () => {
     expect(row.n).toBe(0);
   });
 });
+
+describe("authService.register", () => {
+  // The seeded account from beforeEach is ada@example.com / "ada".
+  const input = { username: "grace", email: " Grace@Example.com ", password: "password123" };
+
+  const countUsers = () =>
+    (db.prepare("SELECT COUNT(*) AS n FROM users").get() as { n: number }).n;
+
+  const registerOk = async (overrides: Partial<typeof input> = {}) => {
+    const result = await service.register({ ...input, ...overrides });
+    if (!result.ok) throw new Error(result.errors.join(", "));
+    return result.value;
+  };
+
+  it("saves the account and starts a session for it", async () => {
+    const before = countUsers();
+    const { user, token, expiresAt } = await registerOk();
+
+    expect(countUsers()).toBe(before + 1);
+    expect(user).toEqual({
+      id: expect.any(String),
+      // Trimmed and lowercased exactly like the login lookup.
+      email: "grace@example.com",
+      username: "grace",
+      createdAt: expect.any(Number),
+    });
+    expect(user).not.toHaveProperty("passwordHash");
+    expect(service.getSessionUser(token)?.id).toBe(user.id);
+    expect(expiresAt).toBeGreaterThan(Date.now());
+  });
+
+  it("stores only a scrypt hash, never the password", async () => {
+    const { user } = await registerOk();
+
+    const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(user.id) as {
+      password_hash: string;
+    };
+    expect(row.password_hash.startsWith("scrypt$")).toBe(true);
+    expect(row.password_hash).not.toContain(input.password);
+  });
+
+  it("lets the new account log in straight afterwards, in any email case", async () => {
+    const { user } = await registerOk();
+
+    const result = await service.login({ email: "GRACE@example.com", password: input.password });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.user.id).toBe(user.id);
+  });
+
+  it("keeps a password with symbols and spaces verbatim", async () => {
+    const password = " p@ss w0rd&*_! ";
+    await registerOk({ password });
+
+    await expect(service.login({ email: "grace@example.com", password })).resolves.toMatchObject({
+      ok: true,
+    });
+    await expect(service.login({ email: "grace@example.com", password: password.trim() })).resolves.toMatchObject({
+      ok: false,
+      status: 401,
+    });
+  });
+
+  it("accepts a password of exactly the minimum length", async () => {
+    for (const [index, password] of ["abc123", "!@#$%^"].entries()) {
+      const result = await service.register({
+        ...input,
+        username: `user-${index}`,
+        email: `user-${index}@example.com`,
+        password,
+      });
+
+      expect(result).toMatchObject({ ok: true });
+    }
+  });
+
+  it("rejects a short password with a 400 and writes nothing", async () => {
+    const before = countUsers();
+
+    const result = await service.register({ ...input, password: "12345" });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 400,
+      errors: ["Password must be at least 6 characters."],
+    });
+    expect(countUsers()).toBe(before);
+  });
+
+  it("reports every invalid field at once with a 400", async () => {
+    const result = await service.register({ username: " ", email: "nope", password: "" });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(400);
+    expect(result.errors).toEqual([
+      "Username is required.",
+      "Enter a valid email address.",
+      "Password must be at least 6 characters.",
+    ]);
+  });
+
+  it("rejects an email that is already registered, regardless of case", async () => {
+    const before = countUsers();
+
+    const result = await service.register({ ...input, email: "ADA@EXAMPLE.COM" });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 409,
+      errors: ["An account with this email already exists."],
+    });
+    expect(countUsers()).toBe(before);
+  });
+
+  it("rejects a username that is already taken, regardless of case", async () => {
+    const result = await service.register({ ...input, username: "Ada" });
+
+    expect(result).toEqual({
+      ok: false,
+      status: 409,
+      errors: ["This username is already taken."],
+    });
+  });
+
+  it("reports a taken email and a taken username together", async () => {
+    const result = await service.register({ ...input, email: "ada@example.com", username: "ada" });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.status).toBe(409);
+    expect(result.errors).toEqual([
+      "An account with this email already exists.",
+      "This username is already taken.",
+    ]);
+  });
+
+  it("reports a unique-index violation from the repository as a conflict", async () => {
+    const violation = new Error("SQLITE_CONSTRAINT_UNIQUE: UNIQUE constraint failed: users.email");
+    const racing = createAuthService({ ...repo, createUser: () => { throw violation; } });
+
+    const result = await racing.register(input);
+
+    expect(result).toEqual({
+      ok: false,
+      status: 409,
+      errors: ["An account with this email already exists."],
+    });
+  });
+
+  it("rethrows unexpected repository errors", async () => {
+    const failure = new Error("disk I/O error");
+    const broken = createAuthService({ ...repo, createUser: () => { throw failure; } });
+
+    await expect(broken.register(input)).rejects.toBe(failure);
+  });
+});

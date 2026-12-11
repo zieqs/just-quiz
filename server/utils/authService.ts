@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { PublicUser } from "~~/shared/auth";
-import { normalizeLogin, validateLogin } from "~~/shared/auth";
+import { normalizeLogin, normalizeRegister, validateLogin, validateRegistration } from "~~/shared/auth";
 import { getDb } from "./db";
 import { createAuthRepository, type AuthRepository, type StoredUser } from "./authRepository";
 import { hashPassword, verifyPassword } from "./password";
@@ -11,6 +11,7 @@ export type AuthResult<T> =
 
 export interface AuthService {
   login(raw: unknown): Promise<AuthResult<{ user: PublicUser; token: string; expiresAt: number }>>;
+  register(raw: unknown): Promise<AuthResult<{ user: PublicUser; token: string; expiresAt: number }>>;
   createSession(userId: string): { token: string; expiresAt: number };
   logout(token: string): void;
   getSessionUser(token: string): PublicUser | null;
@@ -18,6 +19,19 @@ export interface AuthService {
 
 const DEFAULT_TTL_DAYS = 7;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const DUPLICATE_EMAIL_ERROR = "An account with this email already exists.";
+const DUPLICATE_USERNAME_ERROR = "This username is already taken.";
+
+/** Maps a unique-index violation on `users` to friendly errors, or null for any other error. */
+const toConflictErrors = (error: unknown): string[] | null => {
+  const message = error instanceof Error ? error.message : "";
+  if (!message.includes("UNIQUE constraint failed")) return null;
+
+  const errors: string[] = [];
+  if (message.includes("users.email")) errors.push(DUPLICATE_EMAIL_ERROR);
+  if (message.includes("users.username")) errors.push(DUPLICATE_USERNAME_ERROR);
+  return errors.length > 0 ? errors : null;
+};
 
 const getTtlMs = (): number => {
   const days = Number(process.env.JUSTQUIZ_SESSION_TTL_DAYS);
@@ -75,6 +89,47 @@ export const createAuthService = (repo: AuthRepository): AuthService => {
     };
   };
 
+  const register = async (
+    raw: unknown
+  ): Promise<AuthResult<{ user: PublicUser; token: string; expiresAt: number }>> => {
+    const normalized = normalizeRegister(raw);
+    const validation = validateRegistration(normalized);
+    if (!validation.valid) {
+      return { ok: false, errors: validation.errors, status: 400 };
+    }
+
+    const passwordHash = await hashPassword(normalized.password);
+
+    // Check for conflicts and insert without awaiting in between: node:sqlite is
+    // synchronous, so no other request can claim the same email or username here.
+    const conflicts: string[] = [];
+    if (repo.getUserByEmail(normalized.email)) conflicts.push(DUPLICATE_EMAIL_ERROR);
+    if (repo.getUserByUsername(normalized.username)) conflicts.push(DUPLICATE_USERNAME_ERROR);
+    if (conflicts.length > 0) {
+      return { ok: false, errors: conflicts, status: 409 };
+    }
+
+    let user: StoredUser;
+    try {
+      user = repo.createUser({
+        email: normalized.email,
+        username: normalized.username,
+        passwordHash,
+      });
+    } catch (error) {
+      // The unique indexes are the final guard; report a violation as a conflict.
+      const insertConflicts = toConflictErrors(error);
+      if (!insertConflicts) throw error;
+      return { ok: false, errors: insertConflicts, status: 409 };
+    }
+
+    // Registration logs the visitor in straight away, exactly like login.
+    return {
+      ok: true,
+      value: { user: toPublicUser(user), ...createSession(user.id) },
+    };
+  };
+
   const logout = (token: string): void => {
     if (token) repo.deleteSession(hashToken(token));
   };
@@ -85,7 +140,7 @@ export const createAuthService = (repo: AuthRepository): AuthService => {
     return user ? toPublicUser(user) : null;
   };
 
-  return { login, createSession, logout, getSessionUser };
+  return { login, register, createSession, logout, getSessionUser };
 };
 
 let instance: AuthService | null = null;

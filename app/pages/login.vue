@@ -1,5 +1,7 @@
 <!-- app/pages/login.vue -->
 <script setup lang="ts">
+import { extractApiErrors } from '~/utils/apiErrors';
+
 const route = useRoute();
 const { login, isAuthenticated } = useAuth();
 
@@ -22,12 +24,6 @@ onMounted(() => {
   if (isAuthenticated.value) navigateTo(redirectTarget.value);
 });
 
-const extractErrors = (error: any): string[] => {
-  const list = error?.data?.errors ?? error?.data?.data?.errors;
-  if (Array.isArray(list) && list.length > 0) return list;
-  return ['Something went wrong. Please try again.'];
-};
-
 const handleSubmit = async () => {
   errors.value = [];
   submitting.value = true;
@@ -35,7 +31,7 @@ const handleSubmit = async () => {
     await login(email.value, password.value);
     await navigateTo(redirectTarget.value);
   } catch (error) {
-    errors.value = extractErrors(error);
+    errors.value = extractApiErrors(error, 'Something went wrong. Please try again.');
   } finally {
     submitting.value = false;
   }
@@ -100,7 +96,10 @@ const handleSubmit = async () => {
         </form>
 
         <div class="space-y-3 border-t border-border pt-4 text-center text-sm text-muted-foreground">
-          <p>Accounts are created by the registration flow.</p>
+          <p>
+            New to JustQuiz?
+            <NuxtLink to="/register" class="font-medium text-accent hover:underline">Create an account</NuxtLink>
+          </p>
           <NuxtLink to="/" class="inline-flex items-center gap-1.5 font-medium text-accent hover:underline">
             <AppIcon name="lucide:arrow-left" class="h-3.5 w-3.5" />
             Continue as guest

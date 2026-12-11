@@ -37,16 +37,28 @@ describe("authRepository", () => {
     expect(repo.getUserById(created.id)?.username).toBe("ada");
   });
 
-  it("returns null for unknown emails and ids", () => {
+  it("finds a user by username case-insensitively", () => {
+    const created = repo.createUser(user());
+
+    expect(repo.getUserByUsername("ADA")?.id).toBe(created.id);
+  });
+
+  it("returns null for unknown emails, usernames, and ids", () => {
     expect(repo.getUserByEmail("nobody@example.com")).toBeNull();
+    expect(repo.getUserByUsername("nobody")).toBeNull();
     expect(repo.getUserById("missing")).toBeNull();
   });
 
   it("rejects duplicate emails and usernames", () => {
     repo.createUser(user());
 
-    expect(() => repo.createUser(user({ username: "other" }))).toThrow();
-    expect(() => repo.createUser(user({ email: "other@example.com" }))).toThrow();
+    // The service matches these messages to report a friendly conflict.
+    expect(() => repo.createUser(user({ username: "other" }))).toThrow(
+      /UNIQUE constraint failed: users\.email/
+    );
+    expect(() => repo.createUser(user({ email: "other@example.com" }))).toThrow(
+      /UNIQUE constraint failed: users\.username/
+    );
   });
 
   it("resolves a user from a live session token hash", () => {
