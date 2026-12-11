@@ -1,6 +1,7 @@
 <!-- app/components/QuizPlayer.vue -->
 <script setup lang="ts">
 import type { Quiz, Question } from '~/types/quiz';
+import { formatDuration, type LeaderboardEntry } from '~~/shared/leaderboard';
 import { useQuizSession, type QuizSession } from '~/composables/useQuizSession';
 
 const props = defineProps<{
@@ -8,6 +9,73 @@ const props = defineProps<{
 }>();
 
 const { saveSession, clearSession, getSession } = useQuizSession();
+const { user, isAuthenticated } = useAuth();
+
+const leaderboardEntries = ref<LeaderboardEntry[]>([]);
+const leaderboardLoading = ref(false);
+const leaderboardError = ref<string | null>(null);
+const leaderboardStatus = ref<string | null>(null);
+
+// Quiz completion timer (used as tie-breaker on the leaderboard)
+const elapsedMs = ref(0);
+let timerStartAt = 0;
+let timerInterval: ReturnType<typeof setInterval> | null = null;
+
+const formattedTimer = computed(() => {
+    const totalSeconds = Math.floor(elapsedMs.value / 1000);
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+});
+
+const startTimer = () => {
+    if (timerInterval !== null) return;
+    timerStartAt = Date.now() - elapsedMs.value;
+    timerInterval = setInterval(() => {
+        elapsedMs.value = Date.now() - timerStartAt;
+    }, 200);
+};
+
+const stopTimer = () => {
+    if (timerInterval !== null) {
+        elapsedMs.value = Math.max(0, Date.now() - timerStartAt);
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+};
+
+onUnmounted(stopTimer);
+
+const loadLeaderboard = async (shouldSubmit: boolean) => {
+    leaderboardLoading.value = true;
+    leaderboardError.value = null;
+    leaderboardStatus.value = null;
+
+    try {
+        if (shouldSubmit && isAuthenticated.value) {
+            const data = await $fetch<{ isNewBest: boolean; entries: LeaderboardEntry[] }>(
+                `/api/quizzes/${quizId.value}/leaderboard`,
+                {
+                    method: 'POST',
+                    body: { score: score.value, durationMs: elapsedMs.value },
+                }
+            );
+            leaderboardEntries.value = data.entries;
+            leaderboardStatus.value = data.isNewBest
+                ? 'New personal best! Your score has been saved to the leaderboard.'
+                : 'Completed! Your previous better record remains on the leaderboard.';
+        } else {
+            const data = await $fetch<{ entries: LeaderboardEntry[] }>(
+                `/api/quizzes/${quizId.value}/leaderboard`
+            );
+            leaderboardEntries.value = data.entries;
+        }
+    } catch {
+        leaderboardError.value = 'Could not load the leaderboard right now.';
+    } finally {
+        leaderboardLoading.value = false;
+    }
+};
 
 const currentIndex = ref(0);
 const isFinished = ref(false);
@@ -54,6 +122,11 @@ const restoreSession = () => {
 
 onMounted(() => {
     restoreSession();
+    if (isFinished.value) {
+        void loadLeaderboard(false);
+    } else {
+        startTimer();
+    }
 });
 
 // Auto-save whenever an answer changes.
@@ -203,9 +276,11 @@ const handleNext = () => {
         isChecked.value = false;
         persistSession();
     } else {
+        stopTimer();
         isFinished.value = true;
         isChecked.value = false;
         clearSession(quizId.value);
+        void loadLeaderboard(true);
     }
 };
 
@@ -218,11 +293,16 @@ const handlePrev = () => {
 };
 
 const restartQuiz = () => {
+    stopTimer();
+    elapsedMs.value = 0;
     userAnswers.value = {};
     currentIndex.value = 0;
     isFinished.value = false;
     isChecked.value = false;
+    leaderboardStatus.value = null;
+    leaderboardError.value = null;
     persistSession();
+    startTimer();
 };
 
 // --- Exit quiz ---
@@ -252,9 +332,22 @@ const cancelExit = () => {
                 <h2 class="font-display text-3xl text-foreground">Quiz Completed!</h2>
                 <p class="mt-2 text-muted-foreground">
                     You scored <span class="font-semibold text-foreground">{{ score }}</span> out of
-                    <span class="font-semibold text-foreground">{{ totalQuestions }}</span> correctly.
+                    <span class="font-semibold text-foreground">{{ totalQuestions }}</span> correctly
+                    <span v-if="elapsedMs > 0">
+                        in <span class="font-semibold text-foreground">{{ formatDuration(elapsedMs) }}</span>
+                    </span>.
                 </p>
             </div>
+
+            <!-- Per-Quiz Leaderboard -->
+            <QuizLeaderboard
+                :entries="leaderboardEntries"
+                :loading="leaderboardLoading"
+                :error="leaderboardError"
+                :current-user-id="user?.id ?? null"
+                :is-authenticated="isAuthenticated"
+                :status-message="leaderboardStatus"
+            />
 
             <!-- Question Review Breakdown -->
             <div class="mt-8 max-h-96 space-y-4 overflow-y-auto border-t border-border pt-8 text-left">
@@ -303,6 +396,10 @@ const cancelExit = () => {
                 <div class="flex items-center justify-between gap-3 text-xs font-medium text-muted-foreground">
                     <span>Question {{ currentIndex + 1 }} of {{ totalQuestions }}</span>
                     <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center gap-1 rounded-lg bg-muted px-2 py-1 font-mono tabular-nums text-foreground" title="Elapsed time">
+                            <AppIcon name="lucide:timer" class="h-3.5 w-3.5 text-accent" :stroke-width="2.2" />
+                            {{ formattedTimer }}
+                        </span>
                         <span>{{ progressPercent }}% Completed</span>
                         <button @click="showExitConfirm = true" title="Exit quiz"
                             class="inline-flex items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground active:scale-[0.97]">
