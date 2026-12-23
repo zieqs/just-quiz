@@ -16,10 +16,17 @@ export const getQuizUrl = (quiz: Quiz): string => {
   return `/quiz/${slug}-${getQuizShortId(quiz)}`;
 };
 
+export const getQuizPlayUrl = (quiz: Quiz): string => `${getQuizUrl(quiz)}/play`;
+
 export const extractShortId = (slugParam: string): string => {
   const parts = slugParam.split('-');
   const lastPart = parts[parts.length - 1];
-  
+
   // Use nullish coalescing to guarantee a string return
   return lastPart ?? slugParam;
+};
+
+export const isQuizPathForSlug = (url: string, slug: string): boolean => {
+  const path = url.split(/[?#]/)[0] ?? url;
+  return path === `/quiz/${slug}` || path === `/quiz/${slug}/play`;
 };

@@ -1,4 +1,5 @@
 // app/composables/useQuizSession.ts
+import { isQuizPathForSlug } from '~/utils/slug';
 /**
  * In-progress quiz session tracking.
  *
@@ -85,13 +86,13 @@ export const useQuizSession = () => {
     }
   };
 
-  // Clears any session whose quiz URL ends with the given route slug.
+  // Clears any session whose quiz URL points at the given route slug (overview or play).
   // Used when a quiz page loads but the quiz no longer exists (deleted quiz → stale session).
   const clearSessionBySlug = (slug: string) => {
     const remaining: Record<string, QuizSession> = {};
     let changed = false;
     for (const [id, s] of Object.entries(sessions.value)) {
-      if (s.quizUrl.endsWith(slug)) {
+      if (isQuizPathForSlug(s.quizUrl, slug)) {
         if (import.meta.client) {
           try {
             sessionStorage.removeItem(`${STORAGE_PREFIX}${id}`);

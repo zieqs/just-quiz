@@ -119,7 +119,7 @@ Scope: the local SQLite edition of JustQuiz. Requirements inherited from the ups
 
 | ID | Requirement |
 |---|---|
-| FR-64 | Show a per-quiz comment section below the quiz player, ordered oldest first, with author username and timestamp. |
+| FR-64 | Show a per-quiz comment section on the quiz overview page, ordered oldest first, with author username and timestamp. |
 | FR-65 | Allow logged-in users to post a trimmed plain-text comment of 1–1000 characters; the author must come from the session. |
 | FR-66 | Let guests read comments but require login to post or delete; return `401` for unauthenticated writes. |
 | FR-67 | Allow an author to delete their own comment; return `403` when another user attempts the delete. |
@@ -135,10 +135,10 @@ Scope: the local SQLite edition of JustQuiz. Requirements inherited from the ups
 | FR-06 … FR-09 | `app/pages/format.vue`, `app/components/ImportModal.vue`, `app/utils/sampleQuiz.ts` |
 | FR-10 … FR-17 | `app/components/ImportModal.vue`, `app/utils/parseQuizJson.ts`, `shared/quiz.ts`, `server/utils/quizService.ts` |
 | FR-18 … FR-25 | `app/components/QuizEditor.vue`, `app/pages/quiz/new.vue`, `app/pages/quiz/edit/[slug].vue`, `app/pages/index.vue` |
-| FR-26 … FR-35 | `app/pages/quiz/[slug].vue`, `app/components/QuizPlayer.vue` |
+| FR-26 … FR-35 | `app/pages/quiz/[slug]/index.vue`, `app/pages/quiz/[slug]/play.vue`, `app/components/QuizPlayer.vue` |
 | FR-36 … FR-39 | `app/composables/useQuizSession.ts`, `app/components/AppHeader.vue` |
 | FR-40 … FR-42 | `app/components/ShareModal.vue` |
 | FR-43 … FR-46 | `db/migrations/001_init.sql`, `server/utils/*`, `server/api/quizzes/*`, `scripts/*` |
 | FR-47 … FR-50 | `nuxt.config.ts`, `app/composables/usePwaInstall.ts`, `tests/*`, `.github/workflows/ci.yml` |
 | FR-51 … FR-63 | `db/migrations/002_auth.sql`, `server/utils/auth*.ts`, `server/utils/password.ts`, `server/api/auth/*`, `shared/auth.ts`, `app/pages/login.vue`, `app/pages/register.vue`, `app/composables/useAuth.ts`, `app/components/AppHeader.vue` |
-| FR-64 … FR-70 | `db/migrations/004_comments.sql`, `shared/comment.ts`, `server/utils/comment*.ts`, `server/api/quizzes/[id]/comments/*`, `app/utils/commentApi.ts`, `app/composables/useQuizComments.ts`, `app/components/QuizComments.vue` |
+| FR-64 … FR-70 | `db/migrations/004_comments.sql`, `shared/comment.ts`, `server/utils/comment*.ts`, `server/api/quizzes/[id]/comments/*`, `app/utils/commentApi.ts`, `app/composables/useQuizComments.ts`, `app/components/QuizComments.vue`, `app/pages/quiz/[slug]/index.vue` |

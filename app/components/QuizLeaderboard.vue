@@ -13,7 +13,7 @@ defineProps<{
 </script>
 
 <template>
-  <section class="mt-8 border-t border-border pt-8 text-left">
+  <section class="text-left">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="flex items-center gap-2 font-display text-xl text-foreground">
         <AppIcon name="lucide:trophy" class="h-5 w-5 text-amber-500" :stroke-width="2.2" />
