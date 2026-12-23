@@ -2,7 +2,7 @@
 // Captures the browser's beforeinstallprompt and exposes install helpers.
 // - Mobile Android/Chrome/Edge: returns a prompt we can call .prompt() on.
 // - iOS Safari: no programmatic prompt; we show manual instructions instead.
-// - Desktop: no install behavior (Launch just navigates).
+// - Desktop: no install behavior (the CTA is hidden).
 //
 // Module-level singleton: the window listeners are registered once, and all
 // component instances share the same reactive state.

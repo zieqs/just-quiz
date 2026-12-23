@@ -7,22 +7,17 @@ const props = defineProps<{
   label?: string;
 }>();
 
-const { canInstall, showIOSInstructions, isMobileDevice, install } = usePwaInstall();
+const { canInstall, showIOSInstructions, install } = usePwaInstall();
 const showIOSModal = ref(false);
 
 /**
- * When installation is possible (install prompt available, or iOS instructions),
- * show an install label — either the caller's override (e.g. "Install JustQuiz"
- * in the header) or the default "Install JustQuiz".
- * Everywhere else — desktop, already installed, or prompt not ready yet —
- * show "Launch JustQuiz".
+ * Only shown when installation is possible (install prompt available, or iOS
+ * instructions). Launching the app is handled by the Dashboard nav link, so
+ * there is no fallback label. The caller's label override (e.g. "Install
+ * JustQuiz" in the header) takes precedence.
  */
-const label = computed(() => {
-  if (canInstall.value || showIOSInstructions.value) {
-    return props.label || 'Install JustQuiz';
-  }
-  return 'Launch JustQuiz';
-});
+const isInstallable = computed(() => canInstall.value || showIOSInstructions.value);
+const label = computed(() => props.label || 'Install JustQuiz');
 
 const handleClick = async () => {
   // Android / Chrome / Edge — native install prompt
@@ -33,20 +28,13 @@ const handleClick = async () => {
   // iOS Safari — no programmatic prompt, show manual instructions
   if (showIOSInstructions.value) {
     showIOSModal.value = true;
-    return;
   }
-  // Mobile but install prompt not ready yet (e.g. SW still registering) — fall back to launching
-  if (isMobileDevice.value) {
-    await navigateTo('/');
-    return;
-  }
-  // Desktop / already installed — launch the app
-  await navigateTo('/');
 };
 </script>
 
 <template>
   <button
+    v-if="isInstallable"
     type="button"
     :class="[
       'btn-primary group',

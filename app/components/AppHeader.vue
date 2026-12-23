@@ -60,8 +60,8 @@ const activeSession = computed<QuizSession | null>(() => {
                         : 'text-muted-foreground hover:bg-muted hover:text-foreground'">
                     {{ link.label }}
                 </NuxtLink>
-                <!-- Install / Launch CTA (visible at tablet/desktop widths) -->
-                <LaunchAppButton label="Install JustQuiz" class="ml-2" />
+                <!-- Install CTA intentionally hidden: web-only demo. Re-add
+                     <LaunchAppButton label="Install JustQuiz" /> to restore PWA install UI. -->
 
                 <!-- Account state -->
                 <div class="ml-2 flex items-center gap-1 border-l border-border pl-2">
@@ -155,7 +155,6 @@ const activeSession = computed<QuizSession | null>(() => {
                             <NuxtLink to="/register" class="btn-ghost w-full" @click="closeMenu">Register</NuxtLink>
                         </template>
                     </div>
-                    <LaunchAppButton label="Install JustQuiz" class="mt-2 w-full" />
                 </div>
             </nav>
         </Transition>
