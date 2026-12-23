@@ -1,4 +1,4 @@
-<!-- app/pages/quiz/[slug].vue -->
+<!-- app/pages/quiz/[slug]/play.vue -->
 <script setup lang="ts">
 import type { Quiz } from '~/types/quiz';
 
@@ -51,9 +51,9 @@ onMounted(async () => {
 
     <div v-else class="space-y-6">
       <header class="flex items-center justify-between">
-        <NuxtLink to="/" class="btn-ghost -ml-2">
+        <NuxtLink :to="getQuizUrl(quiz)" class="btn-ghost -ml-2">
           <AppIcon name="lucide:arrow-left" class="h-4 w-4" :stroke-width="2.5" />
-          Dashboard
+          Back to quiz
         </NuxtLink>
       </header>
 
@@ -66,9 +66,6 @@ onMounted(async () => {
 
       <!-- Quiz Player -->
       <QuizPlayer :quiz="quiz" />
-
-      <!-- Per-quiz discussion -->
-      <QuizComments :quiz-id="quiz.id" />
     </div>
   </main>
 </template>

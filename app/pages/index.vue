@@ -248,8 +248,8 @@ onBeforeUnmount(() => {
         <div class="mt-auto flex items-center gap-2 pt-4">
           <NuxtLink :to="getQuizUrl(quiz)"
             class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-accent px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all duration-200 hover:brightness-110 hover:shadow-accent active:scale-[0.98]">
-            Play
-            <AppIcon name="lucide:play" class="h-3.5 w-3.5" :stroke-width="2.5" />
+            Open
+            <AppIcon name="lucide:arrow-right" class="h-3.5 w-3.5" :stroke-width="2.5" />
           </NuxtLink>
           <button @click="quizToShare = quiz" title="Share quiz"
             class="inline-flex items-center rounded-lg border border-border bg-card p-2.5 text-muted-foreground transition-all duration-200 hover:bg-muted hover:text-foreground active:scale-[0.98]"

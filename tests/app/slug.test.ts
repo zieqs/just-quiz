@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getQuizShortId, getQuizUrl } from "~/utils/slug";
+import { getQuizPlayUrl, getQuizShortId, getQuizUrl, isQuizPathForSlug } from "~/utils/slug";
 import type { Quiz } from "~~/shared/quiz";
 
 const quiz = (id: string, title = "World Capitals Quiz"): Quiz => ({
@@ -20,7 +20,32 @@ describe("slug helpers", () => {
     expect(getQuizShortId(quiz("seed-world-capitals"))).toBe("seed");
   });
 
-  it("builds the same short id into the play URL", () => {
+  it("builds the overview URL with the short id", () => {
     expect(getQuizUrl(quiz("seed-world-capitals"))).toBe("/quiz/world-capitals-quiz-seed");
+  });
+
+  it("builds the play URL from the overview URL", () => {
+    expect(getQuizPlayUrl(quiz("seed-world-capitals"))).toBe("/quiz/world-capitals-quiz-seed/play");
+  });
+});
+
+describe("isQuizPathForSlug", () => {
+  const slug = "world-capitals-quiz-seed";
+
+  it("matches the overview path", () => {
+    expect(isQuizPathForSlug(`/quiz/${slug}`, slug)).toBe(true);
+  });
+
+  it("matches the play path", () => {
+    expect(isQuizPathForSlug(`/quiz/${slug}/play`, slug)).toBe(true);
+  });
+
+  it("ignores query strings and hashes", () => {
+    expect(isQuizPathForSlug(`/quiz/${slug}/play?ref=share#top`, slug)).toBe(true);
+  });
+
+  it("does not match another quiz or a nested path", () => {
+    expect(isQuizPathForSlug("/quiz/other-quiz-seed/play", slug)).toBe(false);
+    expect(isQuizPathForSlug(`/quiz/${slug}/edit`, slug)).toBe(false);
   });
 });

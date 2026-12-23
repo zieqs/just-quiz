@@ -88,7 +88,8 @@ const isChecked = ref(false);
 const userAnswers = ref<Record<number, any>>({});
 
 const quizId = computed(() => props.quiz.id);
-const quizUrl = computed(() => getQuizUrl(props.quiz));
+const quizUrl = computed(() => getQuizPlayUrl(props.quiz));
+const quizOverviewUrl = computed(() => getQuizUrl(props.quiz));
 
 // Build the current session snapshot.
 const buildSession = (): QuizSession => ({
@@ -112,7 +113,7 @@ const persistSession = () => {
 const restoreSession = () => {
     const session = getSession(quizId.value);
     // Guard against restoring a stale session for a different quiz at the same URL.
-    if (session && session.quizUrl === quizUrl.value) {
+    if (session && (session.quizUrl === quizUrl.value || session.quizUrl === quizOverviewUrl.value)) {
         currentIndex.value = Math.min(session.currentIndex, props.quiz.questions.length - 1);
         userAnswers.value = session.userAnswers ?? {};
         isChecked.value = session.isChecked ?? false;
@@ -311,7 +312,7 @@ const showExitConfirm = ref(false);
 const confirmExit = () => {
     clearSession(quizId.value);
     showExitConfirm.value = false;
-    navigateTo('/');
+    navigateTo(quizOverviewUrl.value);
 };
 
 const cancelExit = () => {
@@ -340,14 +341,16 @@ const cancelExit = () => {
             </div>
 
             <!-- Per-Quiz Leaderboard -->
-            <QuizLeaderboard
-                :entries="leaderboardEntries"
-                :loading="leaderboardLoading"
-                :error="leaderboardError"
-                :current-user-id="user?.id ?? null"
-                :is-authenticated="isAuthenticated"
-                :status-message="leaderboardStatus"
-            />
+            <div class="mt-8 border-t border-border pt-8">
+                <QuizLeaderboard
+                    :entries="leaderboardEntries"
+                    :loading="leaderboardLoading"
+                    :error="leaderboardError"
+                    :current-user-id="user?.id ?? null"
+                    :is-authenticated="isAuthenticated"
+                    :status-message="leaderboardStatus"
+                />
+            </div>
 
             <!-- Question Review Breakdown -->
             <div class="mt-8 max-h-96 space-y-4 overflow-y-auto border-t border-border pt-8 text-left">
@@ -383,8 +386,8 @@ const cancelExit = () => {
                     <AppIcon name="lucide:rotate-cw" class="h-4 w-4" :stroke-width="2.5" />
                     Try Again
                 </button>
-                <NuxtLink to="/" class="btn-outline">
-                    Back to Dashboard
+                <NuxtLink :to="quizOverviewUrl" class="btn-outline">
+                    Back to Quiz
                 </NuxtLink>
             </div>
         </div>
